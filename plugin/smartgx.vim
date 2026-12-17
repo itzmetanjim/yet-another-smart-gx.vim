@@ -6,13 +6,38 @@ if exists('g:debug_smartgx')
         echo "Caught E31"
     endtry
 endif
+function! s:GitOriginWebURL() abort
+    let dir=expand('%:p:h')
+    let url=trim(system('git -C ' .. shellescape(dir) .. ' remote get-url origin'))
+    if v:shell_error
+        return v:false
+    endif
+    let url=substitute(url, '\v^git\@([^:]+):', 'https://\1/', '')
+    let url=substitute(url, '\v^ssh://([^@]+\@)?', 'https://', '')
+    let url=substitute(url, '\.git$', '', '')
+    let url=substitute(url, '\v\/$', '', '')
+    return url
+endfunction
+function! OpenGHIssue(number) abort
+    let num=matchstr(a:number,"\\v^#\\zs.*")
+    let repo=<SID>GitOriginWebURL()
+    if empty(repo)
+        return v:false
+    endif
+    return 'Open ' .. fnameescape(repo .. "/issues/" .. num)
+endfunction
 let g:loaded_smartgx = v:true
 let s:save_cpo = &cpo
 set cpo&vim
 let s:url_pat = '\v<(https?|file)://[^[:space:]<>"]*[^[:space:]<>".,;:!?)''\]]'
 let s:handlers = [
-            \ {'name': 'URL', 'pattern': s:url_pat, 'resolve': {match -> 'Open ' . fnameescape(match)}},
+            \ {'name': 'URL', 'pattern': s:url_pat, 'resolve': {match -> 'Open ' .. fnameescape(match)}},
+            \ {'name': 'issue/PR', 'pattern': '\v%(^|\W)\zs#\d+>', 'resolve': {match -> OpenGHIssue(match) }}
             \ ]
+" test: https://www.google.com/
+" test: https://www.google.com/?verylonglonglonglonglonglonglonglonglongstring
+" test: #123
+
 function! s:Debug(string) abort
     if exists("g:debug_smartgx")
         echo a:string
@@ -41,6 +66,7 @@ function! s:SmartgxBase(line,isranged = v:false) abort
             continue
         endif
         let l:command = l:handler.resolve(l:match)
+        echo l:match empty(l:match) l:command empty(l:command)
         if !empty(l:command)
             echo "Opening " .. l:handler.name .. ":" s:Truncate(l:match)
             if !a:isranged
@@ -57,8 +83,6 @@ function! s:Smartgx() abort
     call <SID>SmartgxBase(getline("."))
     call <SID>Debug("END Smartgx")
 endfunction
-" test: https://www.google.com/
-" test: https://www.google.com/?verylonglonglonglonglonglonglonglonglongstring
 nnoremap <Plug>Smartgx; <Cmd>call <SID>Smartgx()<CR>
 
 if !hasmapto('<Plug>Smartgx;', 'n')
