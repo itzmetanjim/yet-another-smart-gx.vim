@@ -1,0 +1,46 @@
+if exists('g:loaded_smartgx') &&! exists('g:debug_smartgx') | finish | endif
+if exists('g:debug_smartgx')
+    try
+        nunmap gx
+    catch /E31/
+        echo "Caught E31"
+    endtry
+endif
+let g:loaded_smartgx = v:true
+let s:save_cpo = &cpo
+set cpo&vim
+let s:url_pat = '\v<(https?|file)://[^[:space:]<>"]*[^[:space:]<>".,;:!?)''\]]'
+function! s:Debug(string) abort
+    if exists("g:debug_smartgx")
+        echo a:string
+    endif
+endfunction
+function! s:Truncate(string) abort
+    if strchars(a:string)>50
+        return matchstr(a:string,"\\v^.{22}") ..
+                    \ "[...]" .. matchstr(a:string,"\\v.{23}$")
+    else
+        return a:string
+    endif
+    echo "huh??"
+    return a:string
+endfunction
+function! s:Smartgx() abort
+    call <SID>Debug("debug")
+    let l:current_line = getline('.')
+    let l:url = matchstr(getline('.'), s:url_pat)
+    if !empty(l:url)
+        echo "Opening URL: " s:Truncate(l:url)
+        execute 'Open ' . fnameescape(url)
+    endif
+endfunction
+" test: https://www.google.com/
+" test: https://www.google.com/?verylonglonglonglonglonglonglonglonglongstring
+nnoremap <Plug>Smartgx; <Cmd>call <SID>Smartgx()<CR>
+
+if !hasmapto('<Plug>Smartgx;', 'n')
+    nmap gx <Plug>Smartgx;
+endif
+
+let &cpo = s:save_cpo
+unlet s:save_cpo
