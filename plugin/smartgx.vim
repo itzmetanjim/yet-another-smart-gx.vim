@@ -14,8 +14,10 @@ function! s:Debug(string) abort
     if exists("g:debug_smartgx")
         echo a:string
     endif
+    return
 endfunction
 function! s:Truncate(string) abort
+    "call <SID>Debug("START Truncate")"
     if strchars(a:string)>50
         return matchstr(a:string,"\\v^.{22}") ..
                     \ "[...]" .. matchstr(a:string,"\\v.{23}$")
@@ -24,15 +26,23 @@ function! s:Truncate(string) abort
     endif
     echo "huh??"
     return a:string
+    "call <SID>Debug("END Truncate")"
 endfunction
-function! s:Smartgx() abort
-    call <SID>Debug("debug")
-    let l:current_line = getline('.')
-    let l:url = matchstr(getline('.'), s:url_pat)
+
+function! s:SmartgxBase(line) abort
+    call <SID>Debug("START SmartgxBase")
+    let l:current_line = a:line
+    let l:url = matchstr(l:current_line, s:url_pat)
     if !empty(l:url)
         echo "Opening URL: " s:Truncate(l:url)
-        execute 'Open ' . fnameescape(url)
+        execute 'Open ' . fnameescape(l:url)
     endif
+    call <SID>Debug("END SmartgxBase")
+endfunction
+function! s:Smartgx() abort
+    call <SID>Debug("START Smartgx")
+    call <SID>SmartgxBase(getline("."))
+    call <SID>Debug("END Smartgx")
 endfunction
 " test: https://www.google.com/
 " test: https://www.google.com/?verylonglonglonglonglonglonglonglonglongstring
