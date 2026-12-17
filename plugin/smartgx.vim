@@ -10,6 +10,9 @@ let g:loaded_smartgx = v:true
 let s:save_cpo = &cpo
 set cpo&vim
 let s:url_pat = '\v<(https?|file)://[^[:space:]<>"]*[^[:space:]<>".,;:!?)''\]]'
+let s:handlers = [
+            \ {'name': 'URL', 'pattern': s:url_pat, 'resolve': {match -> 'Open ' . fnameescape(match)}},
+            \ ]
 function! s:Debug(string) abort
     if exists("g:debug_smartgx")
         echo a:string
@@ -29,14 +32,24 @@ function! s:Truncate(string) abort
     "call <SID>Debug("END Truncate")"
 endfunction
 
-function! s:SmartgxBase(line) abort
+function! s:SmartgxBase(line,isranged = v:false) abort
     call <SID>Debug("START SmartgxBase")
     let l:current_line = a:line
-    let l:url = matchstr(l:current_line, s:url_pat)
-    if !empty(l:url)
-        echo "Opening URL: " s:Truncate(l:url)
-        execute 'Open ' . fnameescape(l:url)
-    endif
+    for l:handler in s:handlers
+        let l:match = matchstr(l:current_line, l:handler.pattern)
+        if empty(l:match)
+            continue
+        endif
+        let l:command = l:handler.resolve(l:match)
+        if !empty(l:command)
+            echo "Opening " .. l:handler.name .. ":" s:Truncate(l:match)
+            if !a:isranged
+                echo "(use visual mode -> gx or gX<text object> if this is the wrong one)"
+            endif
+            execute l:command
+            break
+        endif
+    endfor
     call <SID>Debug("END SmartgxBase")
 endfunction
 function! s:Smartgx() abort
