@@ -79,7 +79,7 @@ function! s:SmartgxBase(line,isranged = v:false) abort
             continue
         endif
         let l:command = l:handler.resolve(l:match)
-        echo l:match empty(l:match) l:command empty(l:command)
+        " echo l:match empty(l:match) l:command empty(l:command)
         if !empty(l:command)
             echo "Opening " .. l:handler.name .. ":" s:Truncate(l:match)
             if !a:isranged
