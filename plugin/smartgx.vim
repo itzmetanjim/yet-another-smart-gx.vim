@@ -48,6 +48,25 @@ function! s:OpenFile(match) abort
     endif
     return "edit " .. fnameescape(path)
 endfunction
+function! s:ViewCommit(match, dir) abort
+    new
+    setlocal buftype=nofile bufhidden=wipe noswapfile nobuflisted
+    call setline(1, systemlist('git -C ' .. shellescape(a:dir) .. ' show ' .. shellescape(a:match)))
+    setlocal filetype=git nomodifiable
+    execute 'silent file' fnameescape('git-show-' .. a:match[:7])
+endfunction
+
+function! s:ReturnCommitViewCmd(match) abort
+    let l:sha=trim(system('git -C ' .. shellescape(expand('%:p:h')) .. ' rev-parse --verify --quiet ' .. shellescape(a:match .. '^{commit}')))
+    if v:shell_error
+        return v:false
+    endif
+    if exists(':Gedit') == 2
+        return 'Gedit ' .. l:sha
+    else
+        return function("s:ViewCommit", [l:sha, expand('%:p:h')])
+    endif
+endfunction
 let s:handlers = [
             \ {'name': 'URL', 'pattern': s:url_pat, 'resolve': {match -> 'Open ' .. fnameescape(match)}},
             \ {'name': 'reference link', 'pattern': '\v!@<!\[([^\]]+)\]\[\zs([^\]]*)\ze\]', 'resolve': {match -> <SID>OpenRefURL(match)}},
@@ -55,7 +74,8 @@ let s:handlers = [
             \ {'name': 'DOI', 'pattern': '\v<10\.\d{4,9}/[-._;()/:[:alnum:]]*[[:alnum:]]', 'resolve': {match -> "Open https://doi.org/" .. fnameescape(match)}},
             \ {'name': 'GitHub issue/PR', 'pattern':'\v%([[:alnum:]/._-])@1<![[:alnum:]][[:alnum:]-]{,38}/[[:alnum:]._-]+#\d+>', 'resolve': {match -> "Open https://github.com/" .. fnameescape(substitute(match,"#","/issues/","")) }},
             \ {'name': 'issue/PR', 'pattern': '\v%(^|\W)\zs#\d+>', 'resolve': {match -> s:OpenGHIssue(match) }},
-            \ {'name': 'file/directory', 'pattern': '\v\f@<!\f*%(\f&[^.,;:])', 'resolve': {match -> s:OpenFile(match)}}
+            \ {'name': 'file/directory', 'pattern': '\v\f@<!\f*%(\f&[^.,;:])', 'resolve': {match -> s:OpenFile(match)}},
+            \ {'name': "Git commit:", 'pattern': '\v#@<!<[0-9a-f]{7,64}>', 'resolve': {match -> s:ReturnCommitViewCmd(match)}}
             \ ]
 " test: https://www.google.com/
 " test: https://www.google.com/?verylonglonglonglonglonglonglonglonglongstring
@@ -68,6 +88,7 @@ let s:handlers = [
 " test: /Users/tanjim/yet-another-smart-gx.vim/autoload/smartgx.vim
 " test: doc/
 " test: doc/nonexistent_file.txt
+" test: d676b69c
 
 function! s:Debug(string) abort
     if exists("g:debug_smartgx")
@@ -100,14 +121,18 @@ function! s:SmartgxBase(line,isranged = v:false) abort
                 break
             endif
             let l:count += 1
-            let l:command = l:handler.resolve(l:match)
-            " echo l:match empty(l:match) l:command empty(l:command)
-            if !empty(l:command)
+            let l:Command = l:handler.resolve(l:match)
+            " echo l:match empty(l:match) l:Command empty(l:Command)
+            if !empty(l:Command)
                 echo "Opening " .. l:handler.name .. ":" s:Truncate(l:match)
                 if !a:isranged
                     echo "(use visual mode -> gx or gX<text object> if this is the wrong one)"
                 endif
-                execute l:command
+                if type(l:Command) == v:t_func
+                    call l:Command()
+                else
+                    execute l:Command
+                endif
                 let l:found = v:true
                 break
             else
