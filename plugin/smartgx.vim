@@ -18,7 +18,7 @@ function! s:GitOriginWebURL() abort
     let url=substitute(url, '\v\/$', '', '')
     return url
 endfunction
-function! OpenGHIssue(number) abort
+function! s:OpenGHIssue(number) abort
     let num=matchstr(a:number,"\\v^#\\zs.*")
     let repo=<SID>GitOriginWebURL()
     if empty(repo)
@@ -40,13 +40,22 @@ function! s:OpenRefURL(ref) abort
     endfor
     return v:false
 endfunction
+
+function! s:OpenFile(match) abort
+    let path = a:match =~# '^[~$]' ? expand(a:match) : a:match
+    if !(filereadable(path) || isdirectory(path))
+        return v:false
+    endif
+    return "edit " .. fnameescape(path)
+endfunction
 let s:handlers = [
             \ {'name': 'URL', 'pattern': s:url_pat, 'resolve': {match -> 'Open ' .. fnameescape(match)}},
             \ {'name': 'reference link', 'pattern': '\v!@<!\[([^\]]+)\]\[\zs([^\]]*)\ze\]', 'resolve': {match -> <SID>OpenRefURL(match)}},
             \ {'name': 'email', 'pattern': '\v<[[:alnum:]._%+-]+\@[[:alnum:].-]+\.\a{2,}>', 'resolve': {match -> "Open mailto:" .. fnameescape(match)}},
             \ {'name': 'DOI', 'pattern': '\v<10\.\d{4,9}/[-._;()/:[:alnum:]]*[[:alnum:]]', 'resolve': {match -> "Open https://doi.org/" .. fnameescape(match)}},
             \ {'name': 'GitHub issue/PR', 'pattern':'\v%([[:alnum:]/._-])@1<![[:alnum:]][[:alnum:]-]{,38}/[[:alnum:]._-]+#\d+>', 'resolve': {match -> "Open https://github.com/" .. fnameescape(substitute(match,"#","/issues/","")) }},
-            \ {'name': 'issue/PR', 'pattern': '\v%(^|\W)\zs#\d+>', 'resolve': {match -> OpenGHIssue(match) }}
+            \ {'name': 'issue/PR', 'pattern': '\v%(^|\W)\zs#\d+>', 'resolve': {match -> s:OpenGHIssue(match) }},
+            \ {'name': 'file/directory', 'pattern': '\v\f@<!\f*%(\f&[^.,;:])', 'resolve': {match -> s:OpenFile(match)}}
             \ ]
 " test: https://www.google.com/
 " test: https://www.google.com/?verylonglonglonglonglonglonglonglonglongstring
@@ -56,6 +65,9 @@ let s:handlers = [
 " test: example@example.com
 " test: 10.21105/joss.03362
 " test: itzmetanjim/yet-another-smart-gx.vim#123
+" test: /Users/tanjim/yet-another-smart-gx.vim/autoload/smartgx.vim
+" test: doc/
+" test: doc/nonexistent_file.txt
 
 function! s:Debug(string) abort
     if exists("g:debug_smartgx")
@@ -80,26 +92,36 @@ function! s:SmartgxBase(line,isranged = v:false) abort
     call <SID>Debug("START SmartgxBase")
     let l:current_line = a:line
     for l:handler in s:handlers
-        let l:match = matchstr(l:current_line, l:handler.pattern)
-        if empty(l:match)
-            continue
-        endif
-        let l:command = l:handler.resolve(l:match)
-        " echo l:match empty(l:match) l:command empty(l:command)
-        if !empty(l:command)
-            echo "Opening " .. l:handler.name .. ":" s:Truncate(l:match)
-            if !a:isranged
-                echo "(use visual mode -> gx or gX<text object> if this is the wrong one)"
+        let l:count = 1
+        let l:found = v:false
+        while v:true
+            let [l:match, l:match_start, l:match_end] = matchstrpos(l:current_line, l:handler.pattern, 0, l:count)
+            if l:match_start < 0
+                break
             endif
-            execute l:command
+            let l:count += 1
+            let l:command = l:handler.resolve(l:match)
+            " echo l:match empty(l:match) l:command empty(l:command)
+            if !empty(l:command)
+                echo "Opening " .. l:handler.name .. ":" s:Truncate(l:match)
+                if !a:isranged
+                    echo "(use visual mode -> gx or gX<text object> if this is the wrong one)"
+                endif
+                execute l:command
+                let l:found = v:true
+                break
+            else
+                continue
+                " im using empty command (or v:false) to mean "this doesnt apply" so i can do stuff like file existence checks or git repo checks
+            endif
+        endwhile
+        if l:found
             break
-        else
-            continue
-            " im using empty command (or v:false) to mean "this doesnt apply"
         endif
     endfor
     call <SID>Debug("END SmartgxBase")
 endfunction
+
 function! s:Smartgx() abort
     call <SID>Debug("START Smartgx")
     call <SID>SmartgxBase(getline("."))
