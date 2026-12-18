@@ -43,7 +43,9 @@ endfunction
 let s:handlers = [
             \ {'name': 'URL', 'pattern': s:url_pat, 'resolve': {match -> 'Open ' .. fnameescape(match)}},
             \ {'name': 'reference link', 'pattern': '\v!@<!\[([^\]]+)\]\[\zs([^\]]*)\ze\]', 'resolve': {match -> <SID>OpenRefURL(match)}},
-            \ {'name': 'email', 'pattern': '\v<[[:alnum:]._%+-]+\@[[:alnum:].-]+\.\a{2,}>', 'resolve': {match -> "Open mailto:" .. match}},
+            \ {'name': 'email', 'pattern': '\v<[[:alnum:]._%+-]+\@[[:alnum:].-]+\.\a{2,}>', 'resolve': {match -> "Open mailto:" .. fnameescape(match)}},
+            \ {'name': 'DOI', 'pattern': '\v<10\.\d{4,9}/[-._;()/:[:alnum:]]*[[:alnum:]]', 'resolve': {match -> "Open https://doi.org/" .. fnameescape(match)}},
+            \ {'name': 'GitHub issue/PR', 'pattern':'\v%([[:alnum:]/._-])@1<![[:alnum:]][[:alnum:]-]{,38}/[[:alnum:]._-]+#\d+>', 'resolve': {match -> "Open https://github.com/" .. fnameescape(substitute(match,"#","/issues/","")) }},
             \ {'name': 'issue/PR', 'pattern': '\v%(^|\W)\zs#\d+>', 'resolve': {match -> OpenGHIssue(match) }}
             \ ]
 " test: https://www.google.com/
@@ -52,6 +54,8 @@ let s:handlers = [
 " test: [link][ref], uncomment the line below temporarily
 " [ref]: https://example.com
 " test: example@example.com
+" test: 10.21105/joss.03362
+" test: itzmetanjim/yet-another-smart-gx.vim#123
 
 function! s:Debug(string) abort
     if exists("g:debug_smartgx")
