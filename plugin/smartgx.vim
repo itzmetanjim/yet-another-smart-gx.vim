@@ -43,6 +43,7 @@ endfunction
 let s:handlers = [
             \ {'name': 'URL', 'pattern': s:url_pat, 'resolve': {match -> 'Open ' .. fnameescape(match)}},
             \ {'name': 'reference link', 'pattern': '\v!@<!\[([^\]]+)\]\[\zs([^\]]*)\ze\]', 'resolve': {match -> <SID>OpenRefURL(match)}},
+            \ {'name': 'email', 'pattern': '\v<[[:alnum:]._%+-]+\@[[:alnum:].-]+\.\a{2,}>', 'resolve': {match -> "Open mailto:" .. match}},
             \ {'name': 'issue/PR', 'pattern': '\v%(^|\W)\zs#\d+>', 'resolve': {match -> OpenGHIssue(match) }}
             \ ]
 " test: https://www.google.com/
@@ -50,6 +51,7 @@ let s:handlers = [
 " test: #123
 " test: [link][ref], uncomment the line below temporarily
 " [ref]: https://example.com
+" test: example@example.com
 
 function! s:Debug(string) abort
     if exists("g:debug_smartgx")
