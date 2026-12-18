@@ -30,13 +30,26 @@ let g:loaded_smartgx = v:true
 let s:save_cpo = &cpo
 set cpo&vim
 let s:url_pat = '\v<(https?|file)://[^[:space:]<>"]*[^[:space:]<>".,;:!?)''\]]'
+function! s:OpenRefURL(ref) abort
+    let pat = '\c\v^\s{0,3}\[\V' .. escape(a:ref, '\') .. '\v\]:\s*(\S+)'
+    for line in getline(1,'$')
+        let m = matchlist(line,pat)
+        if !empty(m)
+            return 'Open ' .. fnameescape(m[1])
+        endif
+    endfor
+    return v:false
+endfunction
 let s:handlers = [
             \ {'name': 'URL', 'pattern': s:url_pat, 'resolve': {match -> 'Open ' .. fnameescape(match)}},
+            \ {'name': 'reference link', 'pattern': '\v!@<!\[([^\]]+)\]\[\zs([^\]]*)\ze\]', 'resolve': {match -> <SID>OpenRefURL(match)}},
             \ {'name': 'issue/PR', 'pattern': '\v%(^|\W)\zs#\d+>', 'resolve': {match -> OpenGHIssue(match) }}
             \ ]
 " test: https://www.google.com/
 " test: https://www.google.com/?verylonglonglonglonglonglonglonglonglongstring
 " test: #123
+" test: [link][ref], uncomment the line below temporarily
+" [ref]: https://example.com
 
 function! s:Debug(string) abort
     if exists("g:debug_smartgx")
@@ -74,6 +87,9 @@ function! s:SmartgxBase(line,isranged = v:false) abort
             endif
             execute l:command
             break
+        else
+            continue
+            " im using empty command (or v:false) to mean "this doesnt apply"
         endif
     endfor
     call <SID>Debug("END SmartgxBase")
