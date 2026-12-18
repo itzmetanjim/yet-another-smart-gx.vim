@@ -5,6 +5,17 @@ if exists('g:debug_smartgx')
     catch /E31/
         echo "Caught E31"
     endtry
+    try
+        vunmap gx
+    catch /E31/
+        echo "Caught E31"
+    endtry
+    try
+        nunmap gX
+        nunmap gXX
+    catch /E31/
+        echo "Caught E31"
+    endtry
 endif
 function! s:GitOriginWebURL() abort
     let dir=expand('%:p:h')
@@ -77,6 +88,7 @@ let s:handlers = [
             \ {'name': 'file/directory', 'pattern': '\v\f@<!\f*%(\f&[^.,;:])', 'resolve': {match -> s:OpenFile(match)}},
             \ {'name': "Git commit:", 'pattern': '\v#@<!<[0-9a-f]{7,64}>', 'resolve': {match -> s:ReturnCommitViewCmd(match)}}
             \ ]
+
 " test: https://www.google.com/
 " test: https://www.google.com/?verylonglonglonglonglonglonglonglonglongstring
 " test: #123
@@ -85,7 +97,7 @@ let s:handlers = [
 " test: example@example.com
 " test: 10.21105/joss.03362
 " test: itzmetanjim/yet-another-smart-gx.vim#123
-" test: /Users/tanjim/yet-another-smart-gx.vim/autoload/smartgx.vim
+" test: /Users/tanjim/yet-another-smart-gx.vim/autoload/smartgx.vim "
 " test: doc/
 " test: doc/nonexistent_file.txt
 " test: d676b69c
@@ -98,9 +110,9 @@ function! s:Debug(string) abort
 endfunction
 function! s:Truncate(string) abort
     "call <SID>Debug("START Truncate")"
-    if strchars(a:string)>50
-        return matchstr(a:string,"\\v^.{22}") ..
-                    \ "[...]" .. matchstr(a:string,"\\v.{23}$")
+    if strchars(a:string)>35
+        return matchstr(a:string,"\\v^.{15}") ..
+                    \ "[...]" .. matchstr(a:string,"\\v.{15}$")
     else
         return a:string
     endif
@@ -112,7 +124,7 @@ endfunction
 function! s:SmartgxBase(line,isranged = v:false) abort
     call <SID>Debug("START SmartgxBase")
     let l:current_line = a:line
-    for l:handler in s:handlers
+    for l:handler in get(g:, 'smartgx_handlers', []) + s:handlers
         let l:count = 1
         let l:found = v:false
         while v:true
@@ -124,9 +136,10 @@ function! s:SmartgxBase(line,isranged = v:false) abort
             let l:Command = l:handler.resolve(l:match)
             " echo l:match empty(l:match) l:Command empty(l:Command)
             if !empty(l:Command)
-                echo "Opening " .. l:handler.name .. ":" s:Truncate(l:match)
                 if !a:isranged
-                    echo "(use visual mode -> gx or gX<text object> if this is the wrong one)"
+                    echo "Opening " .. l:handler.name .. ":" s:Truncate(l:match)
+                else
+                    echo "Opening " .. l:handler.name .. ":" s:Truncate(l:match) .. "(use gX or visual if this is not the correct one)"
                 endif
                 if type(l:Command) == v:t_func
                     call l:Command()
@@ -152,11 +165,35 @@ function! s:Smartgx() abort
     call <SID>SmartgxBase(getline("."))
     call <SID>Debug("END Smartgx")
 endfunction
+function! s:SmartgxVisual() abort
+    let vte=join(getregion(getpos("'<"), getpos("'>"), #{type: visualmode()}), "\n")
+    call s:SmartgxBase(vte, v:true)
+endfunction
 nnoremap <Plug>Smartgx; <Cmd>call <SID>Smartgx()<CR>
+xnoremap <Plug>SmartgxVisual; :<C-u>call <SID>SmartgxVisual()<CR>
 
 if !hasmapto('<Plug>Smartgx;', 'n')
     nmap gx <Plug>Smartgx;
 endif
+if !hasmapto('<Plug>SmartgxVisual;', 'x')
+    xmap gx <Plug>SmartgxVisual;
+endif
+if !hasmapto('<Plug>SmartgxOp;', 'n')
+    nmap gX <Plug>SmartgxOp;
+    nmap gXX <Plug>SmartgxOp;_
+endif
+function s:SmartgxOpfunc(type) abort
+    let l:regtype = {'char': 'v', 'line': 'V', 'block': "\<C-v>"}[a:type]
+    let l:lines = getregion(getpos("'["), getpos("']"),
+        \ #{type: l:regtype, exclusive: v:false})
+    let text=join(l:lines, "\n")
+    call s:SmartgxBase(text, v:true)
+endfunction
 
+function s:SmartgxOperator() abort
+    let &operatorfunc = expand("<SID>") .. "SmartgxOpfunc"
+    return 'g@'
+endfunction
+nnoremap <expr> <Plug>SmartgxOp; <SID>SmartgxOperator()
 let &cpo = s:save_cpo
 unlet s:save_cpo
