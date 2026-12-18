@@ -1,0 +1,144 @@
+*smartgx.txt*  A smarter gx: open URLs, files, issues, commits and more
+
+                                              *smartgx* *yet-another-smart-gx*
+
+==============================================================================
+CONTENTS                                                    *smartgx-contents*
+
+    1. Introduction ........................ |smartgx-intro|
+    2. Requirements ........................ |smartgx-requirements|
+    3. Mappings ............................ |smartgx-mappings|
+    4. What can be opened .................. |smartgx-targets|
+    5. Custom handlers ..................... |smartgx-handlers|
+    6. Debugging ........................... |smartgx-debug|
+
+==============================================================================
+1. INTRODUCTION                                                *smartgx-intro*
+
+yet-another-smart-gx replaces the built-in |gx| with one that recognises many
+kinds of things: URLs, markdown reference links, email addresses, DOIs,
+GitHub issues, local files and directories, and git commits.
+
+In Normal mode, |smartgx-gx| looks at the whole current line, not just the
+text under the cursor. Each kind of target is tried in a fixed order (see
+|smartgx-targets|), and the first one that can be opened wins. If that picks
+the wrong thing, select exactly what you want and use |smartgx-v_gx|, or use
+the |smartgx-gX| operator with a text object.
+
+==============================================================================
+2. REQUIREMENTS                                         *smartgx-requirements*
+
+- Vim 9.1+ or Neovim 0.10+ (for |getregion()|).
+- The |:Open| command, used to open URLs and other web targets.
+- git, for issue numbers and commits.
+- Optional: vim-fugitive. When its |:Gedit| command exists, commits are
+  opened with it.
+
+==============================================================================
+3. MAPPINGS                                                 *smartgx-mappings*
+
+                                            *smartgx-gx* *<Plug>Smartgx;*
+gx                      Open the first openable thing on the current line.
+
+                                    *smartgx-v_gx* *<Plug>SmartgxVisual;*
+{Visual}gx              Open the first openable thing in the selected text.
+
+                                            *smartgx-gX* *<Plug>SmartgxOp;*
+gX{motion}              Open the first openable thing in the text covered by
+                        {motion}. Works with text objects, for example: >
+                                gXi"    inside double quotes
+                                gXi(    inside parentheses
+                                gXiW    the WORD under the cursor
+<                       Repeatable with |.|.
+
+                                                                *smartgx-gXX*
+gXX                     Like |smartgx-gx|, but accepts a count: 3gXX looks
+                        at the current line and the two below it.
+
+Each default mapping is only created if you haven't already mapped its
+<Plug> mapping yourself. To use different keys, map the <Plug> mappings in
+your vimrc: >
+        nmap <leader>o <Plug>Smartgx;
+        xmap <leader>o <Plug>SmartgxVisual;
+        nmap <leader>O <Plug>SmartgxOp;
+<
+==============================================================================
+4. WHAT CAN BE OPENED                                        *smartgx-targets*
+
+Targets are tried in this order. More specific kinds come first, so that,
+for example, a "#123" inside a URL opens the URL and not an issue.
+
+URL                     http://, https:// and file:// links, opened with
+                        |:Open|. Trailing punctuation such as "." or ")" is
+                        not included.
+
+Reference link          A markdown reference link "[text][ref]". The plugin
+                        searches the buffer for the matching definition
+                        "[ref]: https://..." (case-insensitive) and opens
+                        that URL.
+
+Email address           example@example.com, opened as a mailto: link.
+
+DOI                     10.21105/joss.03362, opened via https://doi.org/.
+
+GitHub issue/PR         owner/repo#123, opened on github.com.
+
+Issue/PR                #123, opened as /issues/123 on the web URL of the
+                        current file's "origin" git remote. GitHub redirects
+                        this to the pull request when the number is a PR.
+
+File or directory       A path that exists, such as doc/, ~/notes.md or
+                        /etc/hosts, opened with |:edit|. A directory opens
+                        in your file explorer (netrw by default). Relative
+                        paths are relative to Vim's current directory (see
+                        |:pwd|). Paths that don't exist are skipped.
+
+Git commit              7 to 64 lowercase hex digits that git recognises as
+                        a commit in the current file's repository. Opened
+                        with |:Gedit| when vim-fugitive is installed,
+                        otherwise as "git show" output in a scratch split.
+
+==============================================================================
+                                                          *g:smartgx_handlers*
+5. CUSTOM HANDLERS                                          *smartgx-handlers*
+
+You can add your own kinds of targets with g:smartgx_handlers, a |List| of
+|Dictionaries|. Your handlers are tried before the built-in ones, so they
+can also override them. The variable is read each time gx is used, so it
+can be changed at any time.
+
+Each handler has these keys:
+
+    name        Shown in the "Opening <name>: ..." message.
+    pattern     A |regular-expression| to find candidates. Every match is
+                tried in turn.
+    resolve     A |Funcref| called with the matched text. It returns one of:
+                - a String: an Ex command to run, e.g. "Open https://..."
+                - a Funcref: called with no arguments
+                - |v:false| or an empty String: "not mine", in which case
+                  the next match or handler is tried
+
+Example: open Jira tickets like PROJ-123: >
+    let g:smartgx_handlers = [
+          \ {'name': 'ticket',
+          \  'pattern': '\v<PROJ-\d+>',
+          \  'resolve': {m -> 'Open https://jira.example.com/browse/' .. m}},
+          \ ]
+<
+Returning |v:false| lets a handler check something before claiming a match,
+for example that a file exists or that git knows a commit.
+
+==============================================================================
+                                                             *g:debug_smartgx*
+6. DEBUGGING                                                   *smartgx-debug*
+
+Set g:debug_smartgx to any value to make the plugin re-sourceable and to
+print debug messages: >
+        let g:debug_smartgx = 1
+        source path/to/plugin/smartgx.vim
+<
+While it is set, sourcing the plugin again removes and re-creates its
+default mappings. Use |:verbose| to check which gx is active: >
+        :verbose nmap gx
+<
+ vim:tw=78:ts=8:ft=help:norl:
