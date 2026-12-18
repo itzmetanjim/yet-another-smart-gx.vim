@@ -137,9 +137,9 @@ function! s:SmartgxBase(line,isranged = v:false) abort
             " echo l:match empty(l:match) l:Command empty(l:Command)
             if !empty(l:Command)
                 if !a:isranged
-                    echo "Opening " .. l:handler.name .. ":" s:Truncate(l:match)
+                    echo "Opening " .. l:handler.name .. ":" s:Truncate(l:match) .. "  (use gX or visual if this is not the correct one)"
                 else
-                    echo "Opening " .. l:handler.name .. ":" s:Truncate(l:match) .. "(use gX or visual if this is not the correct one)"
+                    echo "Opening " .. l:handler.name .. ":" s:Truncate(l:match)
                 endif
                 if type(l:Command) == v:t_func
                     call l:Command()
